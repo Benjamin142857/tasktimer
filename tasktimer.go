@@ -6,10 +6,14 @@ import (
 	"time"
 )
 
-// TaskTimer 定时任务管理器
+// TaskTimer runs a task serially on a time.Ticker schedule.
+// Slow tasks may cause ticks to be dropped; tasks never overlap unless fn starts
+// its own goroutines. Stop does not wait for goroutines started by fn.
 //
-// 默认同步制, fn任务本身若执行时间 > interval 会阻塞定时器, 以满足一些不能多fn同时在执行的需求,
-// 若需要实现异步任务不阻塞定时器，请在 fn 本体来实现异步逻辑
+// Methods are safe for concurrent external use. A task must not synchronously
+// call methods on its own TaskTimer: it may deadlock with Stop.
+// Construct a TaskTimer with NewTaskTimer. The zero value is not usable, and a
+// TaskTimer must not be copied after first use.
 type TaskTimer struct {
 	// isRun 定时器是否还在运行
 	isRun bool
@@ -21,7 +25,10 @@ type TaskTimer struct {
 	interval time.Duration
 
 	// lock 状态锁, 避免并发 Run/Stop 导致并发安全
-	lock sync.Mutex
+	lock sync.RWMutex
+
+	// wg 用于 Stop 时阻塞直到真正的停止
+	wg sync.WaitGroup
 
 	// fn 任务体
 	fn func()
@@ -30,8 +37,14 @@ type TaskTimer struct {
 	ctxCancel context.CancelFunc
 }
 
-// NewTaskTimer 新建定时任务管理器
+// NewTaskTimer creates a stopped timer. It panics if fn is nil or interval <= 0.
 func NewTaskTimer(fn func(), interval time.Duration) *TaskTimer {
+	if fn == nil {
+		panic("tasktimer: nil task")
+	}
+	if interval <= 0 {
+		panic("tasktimer: non-positive interval")
+	}
 	return &TaskTimer{
 		isRun:    false,
 		interval: interval,
@@ -39,7 +52,9 @@ func NewTaskTimer(fn func(), interval time.Duration) *TaskTimer {
 	}
 }
 
-// Run 运行定时器
+// Run starts the timer. The first tick arrives after the configured interval.
+// Calling Run on a running timer has no effect. If Stop holds the lock, Run waits
+// for it to finish before starting a new run.
 func (tr *TaskTimer) Run() {
 	tr.lock.Lock()
 	defer tr.lock.Unlock()
@@ -49,8 +64,13 @@ func (tr *TaskTimer) Run() {
 	ctx, ctxCancel := context.WithCancel(context.Background())
 	tr.ctxCancel = ctxCancel
 	tr.tk = time.NewTicker(tr.interval)
+	tr.wg.Add(1)
 	go func(ctx context.Context) {
-		defer func() { tr.isRun = false }()
+		defer func() {
+			// Stop holds lock until Wait returns; publish state before Done.
+			tr.isRun = false
+			tr.wg.Done()
+		}()
 		for {
 			select {
 			case <-ctx.Done():
@@ -64,7 +84,12 @@ func (tr *TaskTimer) Run() {
 	tr.isRun = true
 }
 
-// Stop 关闭定时器 (关闭后可再次 Run)
+// Stop cancels scheduling and blocks until the task and this run have finished.
+// Cancellation does not interrupt fn or take priority over an already ready tick.
+// If fn never returns, Stop blocks indefinitely. Other methods block while Stop
+// waits. Calling Stop on a stopped timer has no effect; Run can start it again.
+// Another concurrent caller may restart the timer after this run finishes.
+// Stop must not be called synchronously from fn.
 func (tr *TaskTimer) Stop() {
 	tr.lock.Lock()
 	defer tr.lock.Unlock()
@@ -72,20 +97,32 @@ func (tr *TaskTimer) Stop() {
 		return
 	}
 	tr.ctxCancel()
+	tr.wg.Wait()
 }
 
-// IsRunning 获取定时器当前运行状态
+// IsRunning reports whether the timer is running. It waits for an ongoing Stop
+// to finish, so it cannot be used to observe a task while Stop is waiting for it.
 func (tr *TaskTimer) IsRunning() bool {
+	tr.lock.RLock()
+	defer tr.lock.RUnlock()
 	return tr.isRun
 }
 
-// GetInterval 获取定时器当前interval
+// GetInterval returns the configured interval. It blocks while Stop waits.
 func (tr *TaskTimer) GetInterval() time.Duration {
+	tr.lock.RLock()
+	defer tr.lock.RUnlock()
 	return tr.interval
 }
 
-// ResetInterval 重置定时器当前interval (热重置)
+// ResetInterval changes the interval. For a running timer, it resets the ticker
+// so its next tick arrives after d. For a stopped timer, it configures the next
+// Run. It does not interrupt a task already dispatched and blocks while Stop waits.
+// It panics if d <= 0, leaving the existing interval unchanged.
 func (tr *TaskTimer) ResetInterval(d time.Duration) {
+	if d <= 0 {
+		panic("tasktimer: non-positive interval")
+	}
 	tr.lock.Lock()
 	defer tr.lock.Unlock()
 	if tr.isRun {

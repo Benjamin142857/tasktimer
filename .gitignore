@@ -3,12 +3,12 @@
 .claude/
 .codex/
 .agent/
-go.sum
 *.log
 *.exe
 *.tgz
 panic.*
 tmp/*
+coverage.out
 
 *.swf
 *.air

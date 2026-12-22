@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">TaskTimer</title>
+  <desc id="desc">A teal stopwatch with a clock hand and a green task checkmark.</desc>
+  <path d="M53 11h22M64 11v14M96 27l8 8" stroke="#24343B" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="64" cy="70" r="42" fill="#F4FBFC" stroke="#087F8C" stroke-width="8"/>
+  <path d="M64 40v7M34 70h7M87 70h7M64 93v7" stroke="#087F8C" stroke-width="4" stroke-linecap="round"/>
+  <path d="M64 52v18l-13 9" stroke="#24343B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="98" cy="99" r="23" fill="#FFFFFF"/>
+  <circle cx="98" cy="99" r="18" fill="#18794E"/>
+  <path d="m89 99 6 6 12-13" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
