@@ -39,15 +39,19 @@ package main
 
 import (
     "fmt"
+    "log"
     "time"
 
     "github.com/Benjamin142857/tasktimer"
 )
 
 func main() {
-    timer := tasktimer.NewTaskTimer(func() {
+    timer, err := tasktimer.NewTaskTimer(func() {
         fmt.Println("running task")
     }, time.Second)
+    if err != nil {
+        log.Fatal(err)
+    }
     defer timer.Stop()
 
     timer.Run()
@@ -76,7 +80,7 @@ go run ./examples/basic
 
 | 函数或方法 | 行为 |
 | --- | --- |
-| `NewTaskTimer(fn func(), interval time.Duration) *TaskTimer` | 创建停止状态的定时器。`fn == nil` 或 `interval <= 0` 时 panic。 |
+| `NewTaskTimer(fn func(), interval time.Duration) (*TaskTimer, error)` | 创建停止状态的定时器。`fn == nil` 或 `interval <= 0` 时返回 `nil, error`；合法时返回定时器和 nil 错误。 |
 | `Run()` | 启动调度，运行中重复调用无效果。 |
 | `Stop()` | 取消调度并等待本轮运行结束，已停止时重复调用无效果。 |
 | `ResetInterval(d time.Duration)` | 重置运行中的 ticker，或配置下一轮周期。`d <= 0` 时 panic，原间隔保持不变。 |
@@ -114,6 +118,10 @@ go build ./examples/...
 竞态检测需要平台支持及 C 工具链。GitHub Actions 配置了 Linux、Windows，以及 Go 1.23 和最新稳定版的检查。
 
 贡献说明见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 更新日志
+
+重要变更及 API 迁移说明见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可证
 

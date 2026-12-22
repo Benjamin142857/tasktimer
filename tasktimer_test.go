@@ -9,6 +9,15 @@ import (
 
 const testTimeout = 3 * time.Second
 
+func newTestTimer(t *testing.T, fn func(), interval time.Duration) *TaskTimer {
+	t.Helper()
+	tr, err := NewTaskTimer(fn, interval)
+	if err != nil {
+		t.Fatalf("NewTaskTimer: %v", err)
+	}
+	return tr
+}
+
 func awaitSignal(t *testing.T, ch <-chan struct{}) {
 	t.Helper()
 	select {
@@ -44,19 +53,23 @@ func TestNewTaskTimerInvalidArguments(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			defer func() {
-				if got := recover(); got != tt.want {
-					t.Errorf("panic = %v, want %q", got, tt.want)
-				}
-			}()
-			NewTaskTimer(tt.fn, tt.interval)
+			tr, err := NewTaskTimer(tt.fn, tt.interval)
+			if tr != nil {
+				t.Error("invalid constructor arguments returned a non-nil timer")
+			}
+			if err == nil || err.Error() != tt.want {
+				t.Errorf("error = %v, want %q", err, tt.want)
+			}
 		})
 	}
 }
 
 func TestNewTaskTimerValidArguments(t *testing.T) {
 	for _, interval := range []time.Duration{time.Nanosecond, time.Second, time.Duration(1<<63 - 1)} {
-		tr := NewTaskTimer(func() {}, interval)
+		tr, err := NewTaskTimer(func() {}, interval)
+		if err != nil {
+			t.Fatalf("valid constructor arguments returned an error: %v", err)
+		}
 		if tr == nil {
 			t.Fatal("constructor returned nil")
 		}
@@ -71,7 +84,7 @@ func TestNewTaskTimerValidArguments(t *testing.T) {
 
 func TestTaskTimerLifecycle(t *testing.T) {
 	var calls int32
-	tr := NewTaskTimer(func() { atomic.AddInt32(&calls, 1) }, time.Millisecond)
+	tr := newTestTimer(t, func() { atomic.AddInt32(&calls, 1) }, time.Millisecond)
 	t.Cleanup(tr.Stop)
 	tr.Stop()
 	tr.Run()
@@ -112,7 +125,7 @@ func TestConcurrentStopsWaitForTask(t *testing.T) {
 	release := make(chan struct{})
 	var releaseOnce sync.Once
 	var completed int32
-	tr := NewTaskTimer(func() {
+	tr := newTestTimer(t, func() {
 		select {
 		case entered <- struct{}{}:
 		default:
@@ -154,7 +167,7 @@ func TestRunWaitsForStoppingTask(t *testing.T) {
 	release := make(chan struct{})
 	var releaseOnce sync.Once
 	var active, overlap int32
-	tr := NewTaskTimer(func() {
+	tr := newTestTimer(t, func() {
 		if atomic.AddInt32(&active, 1) != 1 {
 			atomic.StoreInt32(&overlap, 1)
 		}
@@ -202,7 +215,7 @@ func TestRunWaitsForStoppingTask(t *testing.T) {
 
 func TestResetInterval(t *testing.T) {
 	calls := make(chan struct{}, 1)
-	tr := NewTaskTimer(func() {
+	tr := newTestTimer(t, func() {
 		select {
 		case calls <- struct{}{}:
 		default:
@@ -242,7 +255,7 @@ func TestResetIntervalInvalidArguments(t *testing.T) {
 			name = "running"
 		}
 		t.Run(name, func(t *testing.T) {
-			tr := NewTaskTimer(func() {}, time.Hour)
+			tr := newTestTimer(t, func() {}, time.Hour)
 			t.Cleanup(tr.Stop)
 			if running {
 				tr.Run()
@@ -273,7 +286,7 @@ func TestResetIntervalInvalidArguments(t *testing.T) {
 
 func TestConcurrentControl(t *testing.T) {
 	var active, overlap int32
-	tr := NewTaskTimer(func() {
+	tr := newTestTimer(t, func() {
 		if atomic.AddInt32(&active, 1) != 1 {
 			atomic.StoreInt32(&overlap, 1)
 		}

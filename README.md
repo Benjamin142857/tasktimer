@@ -39,15 +39,19 @@ package main
 
 import (
     "fmt"
+    "log"
     "time"
 
     "github.com/Benjamin142857/tasktimer"
 )
 
 func main() {
-    timer := tasktimer.NewTaskTimer(func() {
+    timer, err := tasktimer.NewTaskTimer(func() {
         fmt.Println("running task")
     }, time.Second)
+    if err != nil {
+        log.Fatal(err)
+    }
     defer timer.Stop()
 
     timer.Run()
@@ -76,7 +80,7 @@ go run ./examples/basic
 
 | Function or method | Behavior |
 | --- | --- |
-| `NewTaskTimer(fn func(), interval time.Duration) *TaskTimer` | Creates a stopped timer. Panics if `fn == nil` or `interval <= 0`. |
+| `NewTaskTimer(fn func(), interval time.Duration) (*TaskTimer, error)` | Creates a stopped timer. Returns `nil, error` if `fn == nil` or `interval <= 0`; otherwise returns the timer and a nil error. |
 | `Run()` | Starts scheduling. Repeated calls while running have no effect. |
 | `Stop()` | Cancels scheduling and waits for this run to finish. Repeated calls while stopped have no effect. |
 | `ResetInterval(d time.Duration)` | Resets an active ticker or configures the next run. Panics if `d <= 0`, preserving the previous interval. |
@@ -114,6 +118,10 @@ go build ./examples/...
 The race detector requires a supported platform and C toolchain. GitHub Actions runs these checks on Linux and Windows with Go 1.23 and the latest stable Go release.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for notable changes and API migration notes.
 
 ## License
 

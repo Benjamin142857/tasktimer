@@ -8,9 +8,13 @@ import (
 )
 
 func ExampleNewTaskTimer() {
-	timer := tasktimer.NewTaskTimer(func() {
+	timer, err := tasktimer.NewTaskTimer(func() {
 		// Perform periodic work here.
 	}, time.Hour)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
 	defer timer.Stop()
 
 	fmt.Println("running:", timer.IsRunning())

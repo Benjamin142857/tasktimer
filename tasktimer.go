@@ -2,6 +2,7 @@ package tasktimer
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 )
@@ -37,19 +38,20 @@ type TaskTimer struct {
 	ctxCancel context.CancelFunc
 }
 
-// NewTaskTimer creates a stopped timer. It panics if fn is nil or interval <= 0.
-func NewTaskTimer(fn func(), interval time.Duration) *TaskTimer {
+// NewTaskTimer creates a stopped timer. It returns a nil timer and an error if
+// fn is nil or interval <= 0.
+func NewTaskTimer(fn func(), interval time.Duration) (*TaskTimer, error) {
 	if fn == nil {
-		panic("tasktimer: nil task")
+		return nil, errors.New("tasktimer: nil task")
 	}
 	if interval <= 0 {
-		panic("tasktimer: non-positive interval")
+		return nil, errors.New("tasktimer: non-positive interval")
 	}
 	return &TaskTimer{
 		isRun:    false,
 		interval: interval,
 		fn:       fn,
-	}
+	}, nil
 }
 
 // Run starts the timer. The first tick arrives after the configured interval.

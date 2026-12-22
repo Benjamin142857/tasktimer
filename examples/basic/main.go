@@ -2,15 +2,19 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/Benjamin142857/tasktimer"
 )
 
 func main() {
-	timer := tasktimer.NewTaskTimer(func() {
+	timer, err := tasktimer.NewTaskTimer(func() {
 		fmt.Println("running task")
 	}, time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
 	defer timer.Stop()
 
 	timer.Run()
